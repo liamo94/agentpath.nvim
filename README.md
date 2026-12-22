@@ -1,5 +1,7 @@
 # agentpath.nvim
 
+[![CI](https://github.com/liamo94/agentpath.nvim/actions/workflows/ci.yml/badge.svg)](https://github.com/liamo94/agentpath.nvim/actions/workflows/ci.yml)
+
 Point your coding agent at the exact lines you mean.
 
 Select some code, press your mapping, and paste into Claude Code, Codex, Aider or whichever agent you're working with:
