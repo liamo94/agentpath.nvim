@@ -191,6 +191,24 @@ describe('copy', function()
     eq('src/session.lua#L4-5', copied())
   end)
 
+  it('takes problems from the file itself, not a buffer whose name contains its path', function()
+    setup({ diagnostics = { include = true } })
+    vim.cmd('silent! %bwipeout!')
+    vim.fn.writefile({ 'x' }, dir .. '/src/session.lua.orig')
+    vim.cmd.edit('src/session.lua.orig')
+    local ns = vim.api.nvim_create_namespace('test-orig')
+    vim.diagnostic.set(
+      ns,
+      0,
+      { { lnum = 0, col = 0, severity = vim.diagnostic.severity.ERROR, message = 'Wrong file.' } }
+    )
+    local built = require('agentpath.reference').for_paths({ dir .. '/src/session.lua' })
+    eq({ '@src/session.lua' }, built.references)
+    vim.diagnostic.reset(ns)
+    vim.cmd('silent! %bwipeout!')
+    os.remove(dir .. '/src/session.lua.orig')
+  end)
+
   it('saves first, and warns when told not to', function()
     setup({ unsaved_files = 'warn' })
     open('src/session.lua')

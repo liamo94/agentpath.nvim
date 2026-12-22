@@ -15,7 +15,6 @@ local M = {}
 ---@class agentpath.AskSettings
 ---@field command string
 ---@field model string
----@field register string
 
 local state = {
   ---@type integer?
@@ -175,7 +174,7 @@ local function copy_reply()
   for i = #state.turns, 1, -1 do
     local reply = state.turns[i].reply
     if reply ~= '' then
-      vim.fn.setreg(state.settings.register, reply)
+      vim.fn.setreg(require('agentpath.config').register(), reply, 'c')
       vim.api.nvim_echo({ { 'Copied pockagent’s reply' } }, false, {})
       return
     end
@@ -206,7 +205,12 @@ local function ensure_buffer()
   map('<C-c>', stop_current, 'Stop the reply')
   map('gy', copy_reply, 'Copy the reply')
   map('go', open_in_pockagent, 'Open the chat in pockagent')
-  map('q', '<Cmd>close<CR>', 'Close')
+  map('q', function()
+    -- The last window can't close, so it goes back to the buffer before instead.
+    if not pcall(vim.cmd.close) then
+      pcall(vim.cmd.buffer, '#')
+    end
+  end, 'Close')
   vim.api.nvim_create_autocmd('BufWipeout', {
     buffer = buf,
     callback = function()

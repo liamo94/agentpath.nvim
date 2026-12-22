@@ -134,6 +134,17 @@ function M.ask(socket, request, handlers)
   local pipe = assert(vim.uv.new_pipe(false))
   local read = M.line_reader()
   local settled = false
+  -- Stopped by us: callbacks already queued for the main loop are dropped, so a stopped reply
+  -- can't write into the panel or hand over its chat after a new one starts.
+  local stopped = false
+
+  local function emit(handler, value)
+    vim.schedule(function()
+      if not stopped then
+        handler(value)
+      end
+    end)
+  end
 
   local function finish(err, cost)
     if settled then
@@ -170,17 +181,11 @@ function M.ask(socket, request, handlers)
       end
       for _, line in ipairs(lines) do
         if line.type == 'chat' then
-          vim.schedule(function()
-            handlers.on_chat(line.id)
-          end)
+          emit(handlers.on_chat, line.id)
         elseif line.type == 'text' then
-          vim.schedule(function()
-            handlers.on_text(line.text)
-          end)
+          emit(handlers.on_text, line.text)
         elseif line.type == 'waiting' then
-          vim.schedule(function()
-            handlers.on_waiting(line.tool)
-          end)
+          emit(handlers.on_waiting, line.tool)
         elseif line.type == 'error' then
           return finish(line.message or 'pockagent couldn’t answer.')
         elseif line.type == 'done' then
@@ -191,6 +196,9 @@ function M.ask(socket, request, handlers)
   end)
 
   return function()
+    if not settled then
+      stopped = true
+    end
     finish('Stopped.')
   end
 end

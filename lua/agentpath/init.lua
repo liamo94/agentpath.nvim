@@ -80,14 +80,7 @@ end
 ---@param built agentpath.Built
 local function copy_built(built)
   local text = table.concat(built.references, built.separator)
-  local register = config.options.register
-  if (register == '+' or register == '*') and vim.fn.has('clipboard') == 0 then
-    reference.notify(
-      'no clipboard tool found, so the reference is in the unnamed register. See :checkhealth agentpath.'
-    )
-    register = '"'
-  end
-  vim.fn.setreg(register, text, 'c')
+  vim.fn.setreg(config.register(), text, 'c')
   local preview = #built.references == 1 and vim.split(text, '\n', { plain = true })[1]
     or (#built.references .. ' references')
   local room = math.max(vim.v.echospace - 8, 10)
@@ -139,7 +132,6 @@ local function pockagent_settings()
     command = p.command,
     model = vim.trim(p.model or ''),
     link_folder = p.link_folder,
-    register = config.options.register,
   }
 end
 
@@ -155,7 +147,7 @@ local function open_in_pockagent(built, scope)
     reference.notify('couldn’t open pockagent. Is it installed?')
   end
   if #text > pockagent.MAX_LINK_TEXT then
-    vim.fn.setreg(settings.register, text, 'c')
+    vim.fn.setreg(config.register(), text, 'c')
     pockagent.open_link(pockagent.ask_link('', { model = settings.model, folder = folder }), on_error)
     reference.notify(
       'that was too long for a pockagent link, so it was copied. Paste it into pockagent.',

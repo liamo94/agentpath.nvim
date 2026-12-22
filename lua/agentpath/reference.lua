@@ -232,6 +232,20 @@ function M.for_buffer(bufnr, selection, read)
   return { references = { reference }, separator = format.separator_for(resolved.options) }
 end
 
+--- The loaded buffer for a file, matched by its whole path. `bufnr()` would also take a buffer
+--- whose name merely contains the path, such as `a.lua.orig` for `a.lua`.
+---@param path string
+---@return integer?
+local function buffer_for(path)
+  for _, bufnr in ipairs(vim.api.nvim_list_bufs()) do
+    local name = vim.api.nvim_buf_get_name(bufnr)
+    if name ~= '' and vim.api.nvim_buf_is_loaded(bufnr) and vim.fs.normalize(name) == path then
+      return bufnr
+    end
+  end
+  return nil
+end
+
 --- References to whole files and folders, such as entries in a file explorer.
 ---@param paths string[]
 ---@param read? { target?: agentpath.Target }
@@ -243,10 +257,9 @@ function M.for_paths(paths, read)
     local path = strip_slash(vim.fs.normalize(vim.fn.fnamemodify(p, ':p')))
     local stat = vim.uv.fs_stat(path)
     local directory = stat ~= nil and stat.type == 'directory'
-    local bufnr = vim.fn.bufnr(path)
     local _, for_range = load_context(path, resolved, {
       directory = directory,
-      bufnr = (not directory and bufnr ~= -1) and bufnr or nil,
+      bufnr = not directory and buffer_for(path) or nil,
     })
     local vars = vim.tbl_extend('force', for_range(nil), { selection = '', code = '', language = '' })
     table.insert(references, format.format_reference(resolved.options, vars))

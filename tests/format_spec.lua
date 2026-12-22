@@ -24,17 +24,13 @@ describe('format_reference', function()
   end)
 
   it('appends sections in order', function()
-    local out = format.format_reference(
-      options(symbol, git),
-      {
-        path = 'path/to/file.ts',
-        symbol = 'Session.isExpired',
-        branch = 'main',
-        commit = 'abc1234def',
-        shortCommit = 'abc1234',
-      },
-      { first = 3, last = 7 }
-    )
+    local out = format.format_reference(options(symbol, git), {
+      path = 'path/to/file.ts',
+      symbol = 'Session.isExpired',
+      branch = 'main',
+      commit = 'abc1234def',
+      shortCommit = 'abc1234',
+    }, { first = 3, last = 7 })
     eq('@path/to/file.ts lines 3-7 (in Session.isExpired) (branch: main, commit: abc1234)', out)
   end)
 
