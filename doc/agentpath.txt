@@ -1,0 +1,175 @@
+*agentpath.txt*  Copy @file references with line ranges for AI coding agents
+
+==============================================================================
+CONTENTS                                                   *agentpath-contents*
+
+  1. Introduction ............................ |agentpath-intro|
+  2. Commands ................................ |agentpath-commands|
+  3. Lua functions ........................... |agentpath-lua|
+  4. Mappings ................................ |agentpath-mappings|
+  5. Configuration ........................... |agentpath-config|
+  6. Templates ............................... |agentpath-templates|
+  7. pockagent ............................... |agentpath-pockagent|
+
+==============================================================================
+1. INTRODUCTION                                               *agentpath-intro*
+
+Agent Path copies a reference to the lines you mean, for pasting into an AI
+coding agent such as Claude Code, Codex or Aider: >
+
+    @src/auth/session.ts lines 14-16
+<
+Nothing selected gives the file, `@src/auth/session.ts`. One line gives
+`line 14`. In oil.nvim or netrw it references the files and folders under
+the cursor or in the visual selection, with a trailing `/` on folders.
+
+Agents read files from disk, so a buffer with unsaved changes is written
+first. See `unsaved_files` in |agentpath-config|.
+
+==============================================================================
+2. COMMANDS                                                *agentpath-commands*
+
+                                                                  *:AgentPath*
+:[range]AgentPath [subcommand] [args]
+
+    copy          Copy a reference. The default.
+    copy_code     Copy a reference with the lines as a code block under it.
+    send          Open a new pockagent chat with the reference in it.
+    ask [text]    Ask pockagent about the lines. Prompts when [text] is left
+                  out.
+    ask_problem   Ask pockagent about the errors and warnings on the
+                  cursor's line.
+    send_problem  The same, in a new pockagent chat.
+
+With a [range], such as `:'<,'>AgentPath`, the reference covers those lines.
+
+==============================================================================
+3. LUA FUNCTIONS                                                *agentpath-lua*
+
+Each of these works in normal and visual mode, and takes a count in normal
+mode: `3` then a mapping to `copy()` copies three lines from the cursor.
+
+require('agentpath').setup({opts})                         *agentpath.setup()*
+    Optional. See |agentpath-config|.
+
+require('agentpath').copy()                                 *agentpath.copy()*
+require('agentpath').copy_with_code()             *agentpath.copy_with_code()*
+require('agentpath').operator({code})                   *agentpath.operator()*
+    Returns `g@` for an |:map-<expr>| mapping. Copies what a motion or text
+    object covers. Pass `true` to add the code.
+require('agentpath').send()                                 *agentpath.send()*
+require('agentpath').ask({opts})                             *agentpath.ask()*
+    {opts}.question asks without prompting.
+require('agentpath').ask_problem()                   *agentpath.ask_problem()*
+require('agentpath').send_problem()                 *agentpath.send_problem()*
+
+==============================================================================
+4. MAPPINGS                                                *agentpath-mappings*
+
+Agent Path maps no keys. These are there to map to: >
+
+    <Plug>(agentpath-copy)            normal, visual
+    <Plug>(agentpath-copy-code)       normal, visual
+    <Plug>(agentpath-operator)        normal
+    <Plug>(agentpath-operator-code)   normal
+    <Plug>(agentpath-send)            normal, visual
+    <Plug>(agentpath-ask)             normal, visual
+    <Plug>(agentpath-ask-problem)     normal
+    <Plug>(agentpath-send-problem)    normal
+<
+For example: >lua
+
+    vim.keymap.set({ 'n', 'x' }, '<leader>ca', '<Plug>(agentpath-copy)')
+    vim.keymap.set({ 'n', 'x' }, '<leader>cA', '<Plug>(agentpath-copy-code)')
+    vim.keymap.set('n', '<leader>A', '<Plug>(agentpath-operator)')
+<
+==============================================================================
+5. CONFIGURATION                                             *agentpath-config*
+
+The defaults: >lua
+
+    require('agentpath').setup({
+      preset = 'default',  -- or 'pockagent' for `@path:14-16`
+      format = {
+        no_selection = '@{path}',
+        single_line = '@{path} line {line}',
+        multi_line = '@{path} lines {start}-{end}',
+      },
+      -- What {path} is relative to: 'cwd', root markers such as
+      -- { '.git' }, or function(path) returning a folder.
+      root = 'cwd',
+      path_style = 'relative',       -- or 'absolute'
+      path_quoting = 'when_needed',  -- or 'always', 'never'
+      empty_selection = 'file',      -- or 'line'
+      unsaved_files = 'save',        -- or 'warn', 'ignore'
+      register = '+',
+
+      symbol = { include = false, format = ' (in {symbol})' },
+      git = {
+        include = false,
+        format = ' (branch: {branch}, commit: {shortCommit})',
+      },
+      permalink = { include = false, format = '\n{permalink}' },
+      snippet = {
+        include = false,
+        format = '\n{fence}{language}\n{code}\n{fence}',
+        max_lines = 0,  -- 0 means no limit
+      },
+      diff = {
+        include = false,
+        format = '\nUncommitted changes:\n{fence}diff\n{diff}\n{fence}',
+      },
+      diagnostics = { include = false, format = '\nProblems:\n{diagnostics}' },
+
+      pockagent = {
+        command = '~/.local/bin/pockagent',
+        model = '',  -- 'provider/model', or pockagent's default
+        link_folder = true,
+        problem_question = 'What’s causing this problem, and how do I fix it?',
+      },
+    })
+<
+Each extra (`symbol`, `git`, `permalink`, `snippet`, `diff`, `diagnostics`)
+is appended when its `include` is on and it has something to add. `symbol`
+asks the language server, and treesitter when no server is attached.
+
+==============================================================================
+6. TEMPLATES                                              *agentpath-templates*
+
+    {path}           File path, following `path_style` and `path_quoting`
+    {absolutePath}   Full file system path
+    {fileName}       File name only
+    {workspace}      Name of the root folder
+    {language}       The buffer's 'filetype'
+    {start} {end}    Selected line numbers
+    {line}           The same as {start}
+    {selection}      The exact text selected
+    {code}           The selected lines in full
+    {fence}          A backtick fence long enough for {code} and {diff}
+    {symbol}         Enclosing symbol, such as `AuthService.login`
+    {permalink}      Link to the lines at the current commit
+    {diff}           Uncommitted changes touching the selection
+    {diagnostics}    Errors and warnings, one per line
+    {branch} {commit} {shortCommit}
+    {mention}        pockagent's form, `@src/auth/session.ts:14-16`
+
+A misspelled variable stays in the output as written.
+
+==============================================================================
+7. POCKAGENT                                              *agentpath-pockagent*
+
+pockagent (https://pockagent.com) is a menu bar app for macOS that asks
+models. `send` opens a new chat with an absolute `@path:14-16` mention in it,
+which pockagent attaches as those lines. `ask` streams the reply into a split
+on the right. In the split:
+
+    i, a, o, <CR>   Ask a follow-up
+    <C-c>           Stop the reply
+    gy              Copy the reply
+    go              Open the chat in pockagent
+    q               Close the split
+
+`ask` needs pockagent's command-line tool: pockagent → Settings → General →
+Command-line tool. Run |:checkhealth| agentpath to see whether it's on.
+
+ vim:tw=78:ts=8:ft=help:norl:
