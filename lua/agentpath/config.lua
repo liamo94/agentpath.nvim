@@ -119,6 +119,21 @@ function M.resolve(read)
   }
 end
 
+--- The register to copy to: the one in the settings, or the unnamed register, with a warning,
+--- when the settings name the clipboard and there's no clipboard tool.
+---@return string
+function M.register()
+  local register = M.options.register
+  if (register == '+' or register == '*') and vim.fn.has('clipboard') == 0 then
+    vim.notify(
+      'Agent Path: no clipboard tool found, so it’s in the unnamed register. See :checkhealth agentpath.',
+      vim.log.levels.WARN
+    )
+    return '"'
+  end
+  return register
+end
+
 --- The folder `{path}` is relative to, for a file or folder.
 ---@param path string
 ---@return string

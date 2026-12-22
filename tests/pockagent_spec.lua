@@ -70,7 +70,7 @@ describe('line_reader', function()
 end)
 
 --- Stands in for pockagent's app: reads one request line, answers as its socket does.
-local function fake_server(path, lines)
+local function fake_server(path, lines, keep_open)
   local received
   local server = assert(vim.uv.new_pipe(false))
   assert(server:bind(path))
@@ -94,7 +94,9 @@ local function fake_server(path, lines)
       client:write(all:sub(1, 20))
       vim.defer_fn(function()
         client:write(all:sub(21), function()
-          client:close()
+          if not keep_open then
+            client:close()
+          end
         end)
       end, 5)
     end)
@@ -141,6 +143,38 @@ describe('ask', function()
     eq({ cost = 0.01 }, result)
   end)
 
+  it('drops what was already on its way once stopped', function()
+    -- A reply still being written: the connection stays open with no `done`.
+    local open_socket = dir .. '/open.sock'
+    local open_server = fake_server(open_socket, {
+      { type = 'chat', id = 'chat-2' },
+      { type = 'text', text = 'never shown' },
+    }, true)
+    local seen, err = {}, nil
+    local stop
+    stop = pockagent.ask(open_socket, { command = 'ask', text = 'Why?' }, {
+      on_chat = function(id)
+        table.insert(seen, id)
+        -- The text from the same chunk is queued by now; stopping must drop it.
+        stop()
+      end,
+      on_text = function(t)
+        table.insert(seen, t)
+      end,
+      on_waiting = function() end,
+      on_done = function(e)
+        err = e
+      end,
+    })
+    assert(vim.wait(2000, function()
+      return err ~= nil
+    end))
+    vim.wait(50)
+    eq('Stopped.', err)
+    eq({ 'chat-2' }, seen)
+    open_server:close()
+  end)
+
   it('says pockagent is not running when there is no socket', function()
     local err
     pockagent.ask(dir .. '/missing.sock', { command = 'ask', text = 'x' }, {
@@ -171,7 +205,6 @@ describe('ask', function()
     require('agentpath.panel').start('Why?', { label = '@a.ts:1-2', text = '@a.ts:1-2' }, {
       command = command,
       model = '',
-      register = '"',
     })
     local buf = vim.fn.bufnr('pockagent://chat')
     assert(
